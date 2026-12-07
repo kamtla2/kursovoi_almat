@@ -51,13 +51,11 @@ jobs:
                       except OSError:
                           break
                   else:
-                      # Когда программа ждет ввод (пауза в выводе), отправляем следующую строку
                       if idx < len(lines):
                           os.write(master, (lines[idx] + '\n').encode('utf-8'))
                           idx += 1
                           time.sleep(0.05)
                       else:
-                          # Если программа завершилась, выходим
                           res = os.waitpid(pid, os.WNOHANG)
                           if res[0] != 0:
                               break
