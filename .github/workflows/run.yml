@@ -17,10 +17,9 @@ jobs:
           g++ -std=c++17 -O2 -Wall 2_calculator.cpp -o calc
           g++ -std=c++17 -O2 -Wall 3_student.cpp -o student
 
-      - name: Run Part 2 (Calculator) & Part 3 (Student)
+      - name: Prepare dialog runner
         run: |
-          run_dialog() {
-            python3 -c '
+          cat << 'EOF' > /tmp/run_dialog.py
           import os, pty, select, sys, time
 
           prog, input_file = sys.argv[1], sys.argv[2]
@@ -60,16 +59,10 @@ jobs:
                           if os.waitpid(pid, os.WNOHANG)[0] != 0:
                               break
               os.close(master)
-          ' "$1" "$2"
-          }
+          EOF
 
-          echo "=========================================================="
-          echo "                ЧАСТЬ 2: КАЛЬКУЛЯТОР                      "
-          echo "=========================================================="
-          run_dialog ./calc 2_calculator.txt
+      - name: Run Part 2 (Calculator)
+        run: python3 /tmp/run_dialog.py ./calc 2_calculator.txt
 
-          echo ""
-          echo "=========================================================="
-          echo "                ЧАСТЬ 3: СТУДЕНТ                          "
-          echo "=========================================================="
-          run_dialog ./student 3_student.txt
+      - name: Run Part 3 (Student)
+        run: python3 /tmp/run_dialog.py ./student 3_student.txt
