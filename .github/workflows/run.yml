@@ -1,4 +1,4 @@
-name: Run C++ Programs (Dialog Output)
+name: Run C++ Programs (Interactive Dialog)
 
 on:
   push:
@@ -14,17 +14,18 @@ jobs:
 
       - name: Compile C++ files
         run: |
-          g++ -std=c++17 -O2 2_calculator.cpp -o calc
-          g++ -std=c++17 -O2 3_student.cpp -o student
+          g++ -std=c++17 -O2 -Wall 2_calculator.cpp -o calc
+          g++ -std=c++17 -O2 -Wall 3_student.cpp -o student
 
-      - name: Create dialog simulator script
+      - name: Run Part 2 (Calculator) & Part 3 (Student)
         run: |
-          cat << 'EOF' > simulate.py
+          run_dialog() {
+            python3 -c '
           import os, pty, select, sys, time
 
-          prog = sys.argv[1]
-          with open(sys.argv[2], 'r', encoding='utf-8') as f:
-              lines = [line.rstrip('\r\n') for line in f]
+          prog, input_file = sys.argv[1], sys.argv[2]
+          with open(input_file, "r", encoding="utf-8") as f:
+              lines = [line.rstrip("\r\n") for line in f]
 
           master, slave = pty.openpty()
           pid = os.fork()
@@ -52,22 +53,23 @@ jobs:
                           break
                   else:
                       if idx < len(lines):
-                          os.write(master, (lines[idx] + '\n').encode('utf-8'))
+                          os.write(master, (lines[idx] + "\n").encode("utf-8"))
                           idx += 1
                           time.sleep(0.05)
                       else:
-                          res = os.waitpid(pid, os.WNOHANG)
-                          if res[0] != 0:
+                          if os.waitpid(pid, os.WNOHANG)[0] != 0:
                               break
               os.close(master)
-          EOF
+          ' "$1" "$2"
+          }
 
-      - name: Run Part 2 (Calculator)
-        run: |
-          echo "==================== ЧАСТЬ 2: КАЛЬКУЛЯТОР ===================="
-          python3 simulate.py ./calc 2_calculator.txt
+          echo "=========================================================="
+          echo "                ЧАСТЬ 2: КАЛЬКУЛЯТОР                      "
+          echo "=========================================================="
+          run_dialog ./calc 2_calculator.txt
 
-      - name: Run Part 3 (Student)
-        run: |
-          echo "==================== ЧАСТЬ 3: СТУДЕНТ ========================"
-          python3 simulate.py ./student 3_student.txt
+          echo ""
+          echo "=========================================================="
+          echo "                ЧАСТЬ 3: СТУДЕНТ                          "
+          echo "=========================================================="
+          run_dialog ./student 3_student.txt
