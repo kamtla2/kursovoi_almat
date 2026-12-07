@@ -1,0 +1,75 @@
+name: Run C++ Programs (Dialog Output)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-and-run:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile C++ files
+        run: |
+          g++ -std=c++17 -O2 2_calculator.cpp -o calc
+          g++ -std=c++17 -O2 3_student.cpp -o student
+
+      - name: Create dialog simulator script
+        run: |
+          cat << 'EOF' > simulate.py
+          import os, pty, select, sys, time
+
+          prog = sys.argv[1]
+          with open(sys.argv[2], 'r', encoding='utf-8') as f:
+              lines = [line.rstrip('\r\n') for line in f]
+
+          master, slave = pty.openpty()
+          pid = os.fork()
+
+          if pid == 0:
+              os.close(master)
+              os.setsid()
+              os.dup2(slave, 0)
+              os.dup2(slave, 1)
+              os.dup2(slave, 2)
+              os.execv(prog, [prog])
+          else:
+              os.close(slave)
+              idx = 0
+              while True:
+                  r, _, _ = select.select([master], [], [], 0.15)
+                  if r:
+                      try:
+                          data = os.read(master, 1024)
+                          if not data:
+                              break
+                          sys.stdout.buffer.write(data)
+                          sys.stdout.buffer.flush()
+                      except OSError:
+                          break
+                  else:
+                      # Когда программа ждет ввод (пауза в выводе), отправляем следующую строку
+                      if idx < len(lines):
+                          os.write(master, (lines[idx] + '\n').encode('utf-8'))
+                          idx += 1
+                          time.sleep(0.05)
+                      else:
+                          # Если программа завершилась, выходим
+                          res = os.waitpid(pid, os.WNOHANG)
+                          if res[0] != 0:
+                              break
+              os.close(master)
+          EOF
+
+      - name: Run Part 2 (Calculator)
+        run: |
+          echo "==================== ЧАСТЬ 2: КАЛЬКУЛЯТОР ===================="
+          python3 simulate.py ./calc 2_calculator.txt
+
+      - name: Run Part 3 (Student)
+        run: |
+          echo "==================== ЧАСТЬ 3: СТУДЕНТ ========================"
+          python3 simulate.py ./student 3_student.txt
